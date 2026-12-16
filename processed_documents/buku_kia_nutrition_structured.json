@@ -1,0 +1,35 @@
+[
+  {
+    "source": "Buku KIA 2024",
+    "pdf_page": 5,
+    "printed_page": 6,
+    "category": "Nutrisi",
+    "subcategory": "Gizi Ibu Hamil",
+    "trimester": 1,
+    "content_type": "table",
+    "title": "Porsi Makan dan Minum Ibu Hamil",
+    "content": "Nasi atau makanan pokok: 5 porsi. Protein hewani: 4 porsi. Protein nabati: 4 porsi. Sayur-sayuran: 4 porsi. Buah-buahan: 4 porsi. Minyak atau lemak: 5 porsi. Gula: 2 porsi."
+  },
+  {
+    "source": "Buku KIA 2024",
+    "pdf_page": 5,
+    "printed_page": 6,
+    "category": "Nutrisi",
+    "subcategory": "Gizi Ibu Hamil",
+    "trimester": 1,
+    "content_type": "table_detail",
+    "title": "Keterangan Takaran Per Porsi",
+    "content": "Protein hewani: 50 gram ikan atau 55 gram telur ayam. Protein nabati: 50 gram tempe atau 100 gram tahu. Sayuran: 100 gram atau satu mangkuk sayur matang tanpa kuah. Buah: 100 gram pisang atau 100 sampai 190 gram pepaya. Minyak atau lemak: 5 gram atau satu sendok teh. Gula: 10 gram atau satu sendok makan."
+  },
+  {
+    "source": "Buku KIA 2024",
+    "pdf_page": 5,
+    "printed_page": 6,
+    "category": "Nutrisi",
+    "subcategory": "Gizi Ibu Hamil",
+    "trimester": 1,
+    "content_type": "recommendation",
+    "title": "Batas Konsumsi Garam dan Air",
+    "content": "Batasi konsumsi garam paling banyak 1 sendok teh per hari dan minum air putih 8 sampai 12 gelas per hari."
+  }
+]
