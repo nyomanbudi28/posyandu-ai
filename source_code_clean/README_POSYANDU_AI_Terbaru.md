@@ -195,10 +195,14 @@ berubah, gunakan kredensial yang saat ini dikonfigurasi di aplikasi.
 ## 9. Fitur prototipe yang tercatat
 
 -   Login dengan peran kader dan orang tua.
--   Pengelolaan data balita; orang tua dibatasi untuk melihat data
-    miliknya.
--   Pencatatan pengukuran oleh kader.
--   Grafik riwayat berat badan dan tinggi/panjang badan.
+-   Orang tua dapat mengirim satu laporan pertumbuhan per bulan untuk
+    balita miliknya, berisi berat badan dan panjang/tinggi; lingkar
+    kepala serta catatan bersifat opsional.
+-   Data balita menyimpan nama orang tua/wali, hubungan, nomor
+    HP/WhatsApp, dan alamat; orang tua dapat memperbaruinya.
+-   Kader dapat mencatat pengukuran melalui menu pemantauan pertumbuhan.
+-   Grafik BB/U menampilkan berat badan; panjang/tinggi badan tersimpan
+    di riwayat pengukuran.
 -   Chatbot RAG mencari konteks Buku KIA melalui FAISS dan Sentence
     Transformers, lalu meminta jawaban dari Qwen3 melalui Ollama.
 -   Tombol sumber membuka gambar halaman PDF asli Buku KIA di pop-up

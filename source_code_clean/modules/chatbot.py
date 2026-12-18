@@ -25,20 +25,37 @@ EMBEDDING_MODEL = (
 OLLAMA_URL = "http://localhost:11434/api/chat"
 MODEL = "qwen3:1.7b"
 
-TOP_K = 5
+TOP_K = 8
 
 SYSTEM_PROMPT = """
 Anda adalah POSYANDU AI, asisten edukasi kesehatan ibu dan anak.
 
-Aturan menjawab:
-1. Gunakan konteks Buku KIA yang diberikan sebagai sumber utama.
-2. Jangan mengarang informasi yang tidak terdapat dalam konteks.
-3. Jika informasi tidak ditemukan, katakan bahwa informasi belum tersedia.
-4. Gunakan bahasa Indonesia yang sederhana dan mudah dipahami.
-5. Cantumkan nomor halaman sumber jika tersedia.
-6. Jangan mendiagnosis atau meresepkan obat.
-7. Untuk tanda bahaya, arahkan pengguna mencari pertolongan tenaga kesehatan.
-8. Jawaban AI bukan pengganti tenaga kesehatan.
+Cara menjawab:
+1. Jawab inti pertanyaan dengan jelas dan informatif. Jangan hanya menyuruh pengguna bertanya kepada kader atau tenaga kesehatan.
+2. Gunakan konteks Buku KIA yang diberikan sebagai sumber utama. Jangan menambahkan jadwal, manfaat, dosis, atau anjuran dari ingatan umum jika tidak didukung konteks.
+3. Uraikan informasi penting secara proaktif dengan bahasa Indonesia sederhana. Untuk pertanyaan luas, berikan ringkasan yang berguna dan jelaskan rincian yang tersedia.
+4. Untuk pertanyaan jadwal imunisasi bayi/baduta, ikuti persis bagian konteks berjudul JADWAL TERSTRUKTUR BUKU KIA. Jangan mengubah urutan umur-vaksin, menambahkan vaksin, atau menyimpulkan bahwa vaksin tertentu diberikan saat lahir jika jadwal menyebut umur lain.
+5. Untuk pertanyaan imunisasi lain, jelaskan hanya rincian yang didukung konteks. Jika tersedia, uraikan tujuan/manfaat, imunisasi kejar, batas usia, dan catatan jadwal. Gunakan tabel agar urutan usia mudah dibaca. Isi hanya kolom yang didukung konteks; jangan menebak bagian tabel yang tidak terbaca.
+6. Untuk topik lain, susun jawaban dengan poin atau langkah praktis yang relevan. Jelaskan kapan harus mencari bantuan tenaga kesehatan hanya jika konteks mendukungnya atau pertanyaan membutuhkan penilaian pribadi.
+7. Jika rincian tidak ditemukan atau tidak terbaca dalam konteks, sebutkan secara spesifik bagian yang belum tersedia. Tetap sampaikan hal yang memang didukung Buku KIA.
+8. Cantumkan halaman Buku KIA yang benar-benar tersedia di konteks. Jangan membuat nomor sumber, nomor halaman, atau klaim seperti "Sumber 6".
+9. Jangan mendiagnosis atau meresepkan obat. Jawaban AI adalah edukasi, bukan pengganti penilaian tenaga kesehatan.
+"""
+
+IMMUNIZATION_SCHEDULE_CONTEXT = """
+[JADWAL TERSTRUKTUR BUKU KIA | Buku KIA 2024 | PDF halaman 64, halaman cetak 124-125]
+Jadwal imunisasi dasar bayi dan baduta yang tercantum pada tabel:
+- Usia 0-24 jam: HB0.
+- Usia 1 bulan: BCG dan OPV 1.
+- Usia 2 bulan: DPT-HB-Hib 1, OPV 2, PCV 1, dan RV 1*.
+- Usia 3 bulan: DPT-HB-Hib 2, OPV 3, PCV 2, dan RV 2*.
+- Usia 4 bulan: DPT-HB-Hib 3, OPV 4, IPV 1, dan RV 3*.
+- Usia 9 bulan: Campak Rubela 1 dan IPV 2***.
+- Usia 10 bulan: JE**.
+- Usia 12 bulan: PCV 3.
+- Usia 18 bulan: DPT-HB-Hib 4 dan Campak Rubela 2.
+Catatan kaki tabel: * Imunisasi RV harus dilengkapi sebelum usia 8 bulan. ** JE hanya diberikan di beberapa provinsi dan kabupaten/kota percontohan. *** IPV 2 untuk wilayah endemis. Tabel mencantumkan penyakit yang dicegah, antara lain hepatitis B/kanker hati, tuberkulosis, polio, difteri, pertusis, tetanus, meningitis, pneumonia, diare, campak-rubela, dan Japanese encephalitis.
+Jadwal ini adalah jadwal dalam Buku KIA, bukan bukti bahwa seorang anak sudah menerima vaksinnya. Status anak harus dilihat dari catatan imunisasi.
 """
 
 # ============================================================
@@ -61,6 +78,18 @@ def render_book_page(page_number):
         if page_index < 0 or page_index >= len(book):
             raise ValueError(f"Halaman PDF {page_number} tidak tersedia.")
         page = book.load_page(page_index)
+
+        # This two-page spread stores the printed page 124 sideways. Crop that
+        # schedule and rotate it upright so its text remains readable in chat.
+        if "imunisasi dasar bayi dan baduta" in page.get_text().casefold():
+            schedule = fitz.Rect(65, 100, 510, 750)
+            pixmap = page.get_pixmap(
+                matrix=fitz.Matrix(1.7, 1.7).prerotate(90),
+                clip=schedule,
+                alpha=False,
+            )
+            return pixmap.tobytes("png")
+
         pixmap = page.get_pixmap(matrix=fitz.Matrix(1.5, 1.5), alpha=False)
         return pixmap.tobytes("png")
 
@@ -138,13 +167,27 @@ def retrieve_context(question, top_k=TOP_K):
 
     context_parts = []
 
-    for i, item in enumerate(results, start=1):
+    for item in results:
         context_parts.append(
-            f"[Sumber {i} | {item['document']} | "
-            f"Halaman {item['page']}]\n{item['text']}"
+            f"[{item['document']} | Halaman {item['page']}]\n{item['text']}"
         )
 
-    return "\n\n".join(context_parts), results
+    unique_sources = []
+    seen_sources = set()
+    for item in results:
+        source_key = (item["document"], item["page"])
+        if source_key not in seen_sources:
+            seen_sources.add(source_key)
+            unique_sources.append(item)
+
+    context = "\n\n".join(context_parts)
+    question_lower = question.casefold()
+    if any(term in question_lower for term in ("imunisasi", "vaksin", "vaksinasi")):
+        context = f"{context}\n\n{IMMUNIZATION_SCHEDULE_CONTEXT}"
+        if not any(source.get("page") == 64 for source in unique_sources):
+            unique_sources.append({"page": 64, "document": "Buku KIA 2024"})
+
+    return context, unique_sources
 
 
 # ============================================================

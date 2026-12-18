@@ -128,12 +128,18 @@ manual tanpa koordinasi.
 
 Gunakan menu data balita untuk melihat atau mengelola data sesuai hak
 akses akun. Data nyata hanya boleh dimasukkan setelah memperoleh izin
-orang tua/wali.
+orang tua/wali. Orang tua dapat melengkapi nama orang tua/wali, hubungan
+dengan anak, nomor HP/WhatsApp, dan alamat saat mendaftarkan balita, atau
+memperbaruinya kemudian.
 
 ### Pemantauan pertumbuhan
 
-Gunakan menu pemantauan pertumbuhan untuk melihat data dan visualisasi
-yang tersedia. Hasil aplikasi merupakan alat bantu pencatatan dan
+Orang tua dapat memilih balita pada menu **Pertumbuhan**, lalu mengirim
+satu laporan per bulan berisi tanggal ukur, berat badan, dan panjang/
+tinggi badan. Lingkar kepala dan catatan bersifat opsional. Berat badan
+akan muncul pada grafik BB/U. Panjang/tinggi badan dan lingkar kepala
+tersimpan di riwayat pengukuran. Kader tetap dapat mencatat pengukuran
+melalui menu yang sama. Grafik merupakan alat bantu pencatatan dan
 edukasi, bukan pengganti penilaian tenaga kesehatan.
 
 ### Chatbot edukasi Buku KIA

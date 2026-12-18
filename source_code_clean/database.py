@@ -47,6 +47,10 @@ def init_db():
             full_name TEXT NOT NULL,
             birth_date TEXT NOT NULL,
             sex TEXT NOT NULL CHECK(sex IN ('L', 'P')),
+            guardian_name TEXT NOT NULL DEFAULT '',
+            guardian_relationship TEXT NOT NULL DEFAULT '',
+            guardian_phone TEXT NOT NULL DEFAULT '',
+            guardian_address TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY(parent_user_id) REFERENCES users(id)
         );
@@ -86,6 +90,17 @@ def init_db():
             ON visits(child_id, visit_date);
         """)
 
+        child_columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(children)").fetchall()
+        }
+        for column in (
+            "guardian_name", "guardian_relationship", "guardian_phone", "guardian_address"
+        ):
+            if column not in child_columns:
+                conn.execute(
+                    f"ALTER TABLE children ADD COLUMN {column} TEXT NOT NULL DEFAULT ''"
+                )
+
 def create_user(full_name, username, password, role):
     if role not in ("kader", "orang_tua"):
         raise ValueError("Peran pengguna tidak valid.")
@@ -105,13 +120,32 @@ def authenticate(username, password):
         return dict(row)
     return None
 
-def create_child(parent_user_id, full_name, birth_date, sex):
+def create_child(parent_user_id, full_name, birth_date, sex, guardian_name="",
+                 guardian_relationship="", guardian_phone="", guardian_address=""):
     with get_connection() as conn:
         cur = conn.execute(
-            "INSERT INTO children(parent_user_id, full_name, birth_date, sex) VALUES (?, ?, ?, ?)",
-            (parent_user_id, full_name.strip(), birth_date.isoformat(), sex)
+            """INSERT INTO children
+            (parent_user_id, full_name, birth_date, sex, guardian_name,
+             guardian_relationship, guardian_phone, guardian_address)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (parent_user_id, full_name.strip(), birth_date.isoformat(), sex,
+             guardian_name.strip(), guardian_relationship.strip(),
+             guardian_phone.strip(), guardian_address.strip())
         )
         return cur.lastrowid
+
+def update_child_guardian(parent_user_id, child_id, guardian_name,
+                          guardian_relationship, guardian_phone, guardian_address):
+    with get_connection() as conn:
+        cur = conn.execute(
+            """UPDATE children
+               SET guardian_name=?, guardian_relationship=?, guardian_phone=?, guardian_address=?
+               WHERE id=? AND parent_user_id=?""",
+            (guardian_name.strip(), guardian_relationship.strip(), guardian_phone.strip(),
+             guardian_address.strip(), child_id, parent_user_id)
+        )
+        if cur.rowcount == 0:
+            raise ValueError("Data balita tidak ditemukan pada akun Anda.")
 
 def list_children(user):
     with get_connection() as conn:
@@ -138,6 +172,41 @@ def add_measurement(child_id, measured_on, weight_kg, height_cm,
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
             (child_id, measured_on.isoformat(), weight_kg, height_cm,
              measurement_position, head_circumference_cm, notes, recorded_by)
+        )
+
+def add_parent_measurement(parent_user_id, child_id, measured_on, weight_kg,
+                          height_cm, measurement_position,
+                          head_circumference_cm=None, notes=None):
+    """Save one monthly growth report for a child owned by this parent."""
+    with get_connection() as conn:
+        parent = conn.execute(
+            "SELECT role, is_active FROM users WHERE id=?", (parent_user_id,)
+        ).fetchone()
+        child = conn.execute(
+            "SELECT parent_user_id FROM children WHERE id=?", (child_id,)
+        ).fetchone()
+        if not parent or parent["role"] != "orang_tua" or not parent["is_active"]:
+            raise ValueError("Akun orang tua tidak valid.")
+        if not child or child["parent_user_id"] != parent_user_id:
+            raise ValueError("Balita ini tidak terdaftar pada akun Anda.")
+
+        month_key = measured_on.strftime("%Y-%m")
+        existing = conn.execute(
+            """SELECT 1 FROM measurements
+               WHERE child_id=? AND recorded_by=? AND substr(measured_on, 1, 7)=?
+               LIMIT 1""",
+            (child_id, parent_user_id, month_key),
+        ).fetchone()
+        if existing:
+            raise ValueError("Laporan pertumbuhan untuk anak ini pada bulan tersebut sudah pernah dikirim.")
+
+        conn.execute(
+            """INSERT INTO measurements
+            (child_id, measured_on, weight_kg, height_cm, measurement_position,
+             head_circumference_cm, notes, recorded_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (child_id, measured_on.isoformat(), weight_kg, height_cm,
+             measurement_position, head_circumference_cm, notes, parent_user_id)
         )
 
 def list_measurements(child_id):

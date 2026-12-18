@@ -86,6 +86,17 @@ with tabs[3]:
     st.info("Ajukan pertanyaan seputar ibu dan anak. Sumber Buku KIA yang relevan menyediakan tombol untuk membuka halaman PDF aslinya.")
     if "messages" not in st.session_state:
         st.session_state.messages = []
+
+    def render_sources(message_index, sources):
+        for source_index, source in enumerate(sources):
+            page_number = source.get("page")
+            st.caption(f"Sumber: {source.get('document', 'Buku KIA')} · halaman PDF {page_number}")
+            if st.button(
+                f"Lihat halaman asli {page_number}",
+                key=f"book_page_{message_index}_{source_index}",
+            ):
+                show_book_page(page_number)
+
     for message_index, msg in enumerate(st.session_state.messages):
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
@@ -107,11 +118,13 @@ with tabs[3]:
                 try:
                     answer, sources = ask_posyandu(prompt)
                     st.markdown(answer)
+                    assistant_message_index = len(st.session_state.messages)
                     st.session_state.messages.append({
                         "role": "assistant",
                         "content": answer,
                         "sources": sources,
                     })
+                    render_sources(assistant_message_index, sources)
                 except Exception as exc:
                     st.error(f"Tidak dapat menghubungi Ollama: {exc}")
 

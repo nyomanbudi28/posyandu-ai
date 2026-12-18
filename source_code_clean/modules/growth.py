@@ -73,6 +73,11 @@ def _interpolate_reference(sex: str, month: float):
 
 def _build_kms_chart(child, measurements):
     sex = child["sex"]
+    sex_colors = {
+        "L": {"median": "#60A5FA", "measurement": "#1D4ED8"},
+        "P": {"median": "#F472B6", "measurement": "#DB2777"},
+    }
+    colors = sex_colors[sex]
     max_weight = max([m["weight_kg"] for m in measurements] + [30])
     max_ref = max(v[4] for v in WHO_WFA_ANCHORS[sex].values())
     y_max = max(30, int(max(max_weight, max_ref) + 2))
@@ -92,7 +97,7 @@ def _build_kms_chart(child, measurements):
     fig.add_trace(go.Scatter(x=x, y=z_p2, mode="lines", line=dict(color="#2F855A", width=1.8), fill="tonexty", fillcolor="rgba(70,170,90,0.28)", name="-2 s.d. +2 SD", hoverinfo="skip"))
     fig.add_trace(go.Scatter(x=x, y=z_p3, mode="lines", line=dict(color="#D69E2E", width=1.5), fill="tonexty", fillcolor="rgba(245,190,60,0.45)", name="+2 s.d. +3 SD", hoverinfo="skip"))
     fig.add_trace(go.Scatter(x=x, y=[y_max] * len(x), mode="lines", line=dict(width=0), fill="tonexty", fillcolor="rgba(220,70,70,0.18)", name="Di atas +3 SD", hoverinfo="skip"))
-    fig.add_trace(go.Scatter(x=x, y=z_0, mode="lines", line=dict(color="#16834A", width=2.2), name="Median (0 SD)", hovertemplate="Umur %{x:.1f} bulan<br>Median %{y:.1f} kg<extra></extra>"))
+    fig.add_trace(go.Scatter(x=x, y=z_0, mode="lines", line=dict(color=colors["median"], width=2.2), name="Median (0 SD)", hovertemplate="Umur %{x:.1f} bulan<br>Median %{y:.1f} kg<extra></extra>"))
 
     if measurements:
         df = pd.DataFrame(measurements)
@@ -103,8 +108,8 @@ def _build_kms_chart(child, measurements):
         if not df.empty:
             fig.add_trace(go.Scatter(
                 x=df["age_month"], y=df["weight_kg"], mode="lines+markers",
-                line=dict(color="#D62828", width=2),
-                marker=dict(color="#D62828", size=9, line=dict(color="white", width=1)),
+                line=dict(color=colors["measurement"], width=2),
+                marker=dict(color=colors["measurement"], size=9, line=dict(color="white", width=1)),
                 name="Hasil penimbangan",
                 customdata=df["measured_on"].astype(str),
                 hovertemplate="Umur %{x:.1f} bulan<br>BB %{y:.1f} kg<br>Tanggal %{customdata}<extra></extra>"
@@ -139,9 +144,11 @@ def _monthly_table(child, measurements):
 
     rows = []
     previous_weight = None
+    previous_recorded_month = None
     for month in range(61):
         item = latest_by_month.get(month)
         weight = item["bb"] if item else None
+        comparison_weight = previous_weight
         if weight is None:
             change = "—"
             date_text = "—"
@@ -158,7 +165,28 @@ def _monthly_table(child, measurements):
             else:
                 change = "Tetap"
             previous_weight = weight
-        rows.append({"Umur (bulan)": month, "Tanggal timbang": date_text, "BB (kg)": weight_text, "Perubahan dari bulan ukur sebelumnya": change})
+        if weight is None:
+            status = "Belum ada pengukuran"
+        elif comparison_weight is None:
+            status = "Belum cukup data pembanding"
+        elif previous_recorded_month != month - 1:
+            status = "Belum dinilai: bulan pembanding tidak berurutan"
+        elif weight > comparison_weight:
+            status = "BB naik; lanjutkan pemantauan"
+        elif weight < comparison_weight:
+            status = "BB turun; diskusikan dengan kader/tenaga kesehatan"
+        else:
+            status = "BB tetap; diskusikan dengan kader/tenaga kesehatan"
+
+        if weight is not None:
+            previous_recorded_month = month
+        rows.append({
+            "Umur (bulan)": month,
+            "Tanggal timbang": date_text,
+            "BB (kg)": weight_text,
+            "Perubahan dari bulan ukur sebelumnya": change,
+            "Indikator pemantauan": status,
+        })
     return pd.DataFrame(rows)
 
 
@@ -203,7 +231,59 @@ def render_growth(user):
                 except Exception as exc:
                     st.error(f"Gagal menyimpan pengukuran: {exc}")
     else:
-        st.caption("Orang tua dapat melihat riwayat pertumbuhan. Pencatatan pengukuran dilakukan oleh kader.")
+        if current_age > 60:
+            st.info("Pelaporan bulanan pada grafik ini tersedia untuk anak usia sampai 60 bulan.")
+        else:
+            st.markdown("### Laporan pertumbuhan bulanan")
+            st.caption("Masukkan hasil ukur anak bulan ini. Laporan akan langsung muncul pada grafik dan riwayat; masukkan angka dari hasil pengukuran yang benar-benar dilakukan.")
+            with st.form(f"parent_measurement_form_{child['id']}"):
+                measured_on = st.date_input(
+                    "Tanggal pengukuran", value=today, min_value=birth,
+                    max_value=today, key=f"parent_measurement_date_{child['id']}"
+                )
+                weight = st.number_input(
+                    "Berat badan (kg)", min_value=0.1, max_value=99.9,
+                    value=None, step=0.1, format="%.1f",
+                    key=f"parent_measurement_weight_{child['id']}"
+                )
+                height = st.number_input(
+                    "Panjang/tinggi badan (cm)", min_value=20.0, max_value=199.9,
+                    value=None, step=0.1, format="%.1f",
+                    key=f"parent_measurement_height_{child['id']}"
+                )
+                position = st.selectbox(
+                    "Cara mengukur panjang/tinggi",
+                    ["terlentang", "berdiri"],
+                    format_func=lambda value: "Berbaring (terlentang)" if value == "terlentang" else "Berdiri",
+                    key=f"parent_measurement_position_{child['id']}"
+                )
+                head = st.number_input(
+                    "Lingkar kepala (cm, opsional)", min_value=0.0, max_value=99.9,
+                    value=None, step=0.1, format="%.1f",
+                    key=f"parent_measurement_head_{child['id']}"
+                )
+                notes = st.text_area(
+                    "Catatan (opsional)",
+                    key=f"parent_measurement_notes_{child['id']}"
+                )
+                submitted = st.form_submit_button("Simpan laporan bulanan")
+            if submitted:
+                if weight is None or height is None:
+                    st.error("Berat badan dan panjang/tinggi badan wajib diisi.")
+                elif age_in_months(birth, measured_on) > 60:
+                    st.error("Tanggal pengukuran harus berada pada rentang usia grafik, yaitu 0-60 bulan.")
+                else:
+                    try:
+                        database.add_parent_measurement(
+                            user["id"], child["id"], measured_on, weight, height,
+                            position, None if head in (None, 0) else head, notes
+                        )
+                        st.success("Laporan bulanan berhasil disimpan dan ditambahkan ke grafik.")
+                        st.rerun()
+                    except ValueError as exc:
+                        st.error(str(exc))
+                    except Exception as exc:
+                        st.error(f"Gagal menyimpan laporan: {exc}")
 
     measurements = database.list_measurements(child["id"])
     valid_measurements = []
@@ -219,6 +299,7 @@ def render_growth(user):
     st.markdown("### Tabel Pemantauan Bulanan")
     table = _monthly_table(child, valid_measurements)
     st.dataframe(table, use_container_width=True, hide_index=True, height=430)
+    st.caption("Indikator pada tabel bukan penilaian anak sehat/tidak sehat. KMS resmi menggunakan kurva pertumbuhan atau kenaikan berat badan minimum; jika berat tetap atau turun, diskusikan hasilnya dengan kader atau tenaga kesehatan.")
     st.caption("Tabel menampilkan bulan umur 0–60. 'Perubahan' membandingkan penimbangan terakhir pada bulan umur yang tercatat dengan bulan umur tercatat sebelumnya; bukan penetapan status N/T resmi KMS.")
 
     if valid_measurements:
