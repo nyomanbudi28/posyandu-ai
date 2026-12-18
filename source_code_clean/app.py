@@ -126,6 +126,6 @@ with tabs[3]:
                     })
                     render_sources(assistant_message_index, sources)
                 except Exception as exc:
-                    st.error(f"Tidak dapat menghubungi Ollama: {exc}")
+                    st.error(f"Chatbot gagal memproses pertanyaan. Periksa Ollama, indeks Buku KIA, metadata, dan model embedding: {exc}")
 
 st.caption("Prototipe akademik. Bukan alat diagnosis atau pengganti tenaga kesehatan.")

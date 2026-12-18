@@ -1,0 +1,19 @@
+# Python bytecode and interpreter caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local virtual environments
+.venv/
+.venv*/
+venv/
+ENV/
+
+# Local application databases and backups
+*.db
+*.sqlite
+*.sqlite3
+source_backup/*.zip
+
+# Local secrets
+.streamlit/secrets.toml
