@@ -1,7 +1,10 @@
 
 import json
+import re
 import requests
 import faiss
+import pymupdf as fitz
+import streamlit as st
 from pathlib import Path
 from sentence_transformers import SentenceTransformer
 
@@ -13,6 +16,7 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 
 FAISS_PATH = BASE_DIR / "vector_database" / "kia_faiss.index"
 METADATA_PATH = BASE_DIR / "embeddings" / "kia_metadata.json"
+BOOK_PDF_PATH = BASE_DIR / "documents" / "Buku_KIA_2024.pdf"
 
 EMBEDDING_MODEL = (
     "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
@@ -44,6 +48,34 @@ Aturan menjawab:
 _index = None
 _metadata = None
 _encoder = None
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def render_book_page(page_number):
+    """Render a 1-based PDF page as an image for the source dialog."""
+    if not BOOK_PDF_PATH.exists():
+        raise FileNotFoundError(f"Berkas Buku KIA tidak ditemukan: {BOOK_PDF_PATH}")
+
+    with fitz.open(BOOK_PDF_PATH) as book:
+        page_index = int(page_number) - 1
+        if page_index < 0 or page_index >= len(book):
+            raise ValueError(f"Halaman PDF {page_number} tidak tersedia.")
+        page = book.load_page(page_index)
+        pixmap = page.get_pixmap(matrix=fitz.Matrix(1.5, 1.5), alpha=False)
+        return pixmap.tobytes("png")
+
+
+def remove_unavailable_answer_images(answer):
+    """Replace model-provided image URLs with text; page images come from the local PDF."""
+    return re.sub(
+        r"!\[([^\]]*)\]\([^)]*\)",
+        lambda match: (
+            f"📖 {match.group(1)} (gunakan tombol halaman sumber di bawah untuk melihat halaman asli)"
+            if match.group(1).strip()
+            else "📖 (gunakan tombol halaman sumber di bawah untuk melihat halaman asli)"
+        ),
+        answer,
+    )
 
 
 def load_knowledge_base():
@@ -100,6 +132,7 @@ def retrieve_context(question, top_k=TOP_K):
             "text": item.get("text", ""),
             "page": item.get("page", "?"),
             "document": item.get("document", "Buku KIA"),
+            "block": item.get("block"),
             "distance": float(distance)
         })
 
@@ -149,8 +182,13 @@ def ask_posyandu(question, context=None):
         timeout=180
     )
 
-    response.raise_for_status()
+    if not response.ok:
+        try:
+            detail = response.json().get("error", response.text)
+        except ValueError:
+            detail = response.text
+        raise RuntimeError(f"Ollama HTTP {response.status_code}: {detail}")
 
-    answer = response.json()["message"]["content"]
+    answer = remove_unavailable_answer_images(response.json()["message"]["content"])
 
-    return answer
+    return answer, sources

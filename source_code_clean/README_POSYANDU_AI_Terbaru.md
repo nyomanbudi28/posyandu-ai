@@ -11,12 +11,10 @@ untuk proyek POSYANDU AI.
 
 -   Windows 10/11.
 -   Python yang kompatibel dengan seluruh paket di `requirements.txt`.
-    -   Proyek sebelumnya disiapkan untuk Python 3.13 atau 3.14. Jika
-        instalasi paket gagal, gunakan versi Python yang kompatibel
-        dengan dependensi proyek.
 -   Ollama sudah terpasang dan dapat dijalankan.
 -   Model Ollama `qwen3:1.7b` sudah diunduh.
--   Folder proyek memiliki file `app.py` dan `requirements.txt`.
+-   Folder proyek memiliki file `app.py`, `requirements.txt`, dan PDF
+    `documents/Buku_KIA_2024.pdf` di folder utamanya.
 
 Periksa versi Python:
 
@@ -201,7 +199,10 @@ berubah, gunakan kredensial yang saat ini dikonfigurasi di aplikasi.
     miliknya.
 -   Pencatatan pengukuran oleh kader.
 -   Grafik riwayat berat badan dan tinggi/panjang badan.
--   Chatbot menggunakan model Qwen3 lokal melalui Ollama.
+-   Chatbot RAG mencari konteks Buku KIA melalui FAISS dan Sentence
+    Transformers, lalu meminta jawaban dari Qwen3 melalui Ollama.
+-   Tombol sumber membuka gambar halaman PDF asli Buku KIA di pop-up
+    (memerlukan PyMuPDF dan berkas PDF di folder `documents`).
 
 Fitur yang benar-benar tersedia mengikuti versi kode aplikasi yang
 sedang dijalankan.
@@ -217,7 +218,6 @@ Catatan pada dokumentasi proyek sebelumnya menyebutkan:
     persetujuan wali belum tersedia pada versi yang didokumentasikan.
 -   Grafik belum melakukan klasifikasi status gizi atau menghitung
     z-score WHO.
--   Chatbot belum menggunakan RAG pada versi yang didokumentasikan.
 
 Karena aplikasi dapat memproses data anak, gunakan data simulasi saat
 demonstrasi. Jangan memasukkan data balita nyata sebelum dasar
@@ -239,7 +239,7 @@ Jika modul Streamlit belum terpasang, aktifkan `.venv` lalu pasang
 dependensi:
 
 ``` cmd
-python -m pip install -r requirements.txt
+python -m pip install -r .\source_code_clean\requirements.txt
 ```
 
 ### `requirements.txt` tidak ditemukan

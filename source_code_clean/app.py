@@ -1,11 +1,20 @@
 import streamlit as st
 import database
-from modules.chatbot import ask_posyandu
+from modules.chatbot import ask_posyandu, render_book_page
 from modules.balita import render_children
 from modules.growth import render_growth
 
 st.set_page_config(page_title="POSYANDU AI", page_icon="🏥", layout="wide")
 database.init_db()
+
+
+@st.dialog("Halaman asli Buku KIA", width="large")
+def show_book_page(page_number):
+    st.caption(f"Buku KIA 2024 · halaman PDF {page_number}")
+    try:
+        st.image(render_book_page(page_number), width="stretch")
+    except Exception as exc:
+        st.error(f"Halaman buku tidak dapat ditampilkan: {exc}")
 
 def create_demo_accounts():
     """Create demo accounts once; change these passwords before any deployment."""
@@ -74,12 +83,20 @@ with tabs[2]:
 
 with tabs[3]:
     st.subheader("Chatbot Edukasi POSYANDU AI")
-    st.info("Versi awal terhubung ke Qwen3 lokal. Basis pengetahuan RAG Posyandu akan ditambahkan pada tahap berikutnya.")
+    st.info("Ajukan pertanyaan seputar ibu dan anak. Sumber Buku KIA yang relevan menyediakan tombol untuk membuka halaman PDF aslinya.")
     if "messages" not in st.session_state:
         st.session_state.messages = []
-    for msg in st.session_state.messages:
+    for message_index, msg in enumerate(st.session_state.messages):
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
+            for source_index, source in enumerate(msg.get("sources", [])):
+                page_number = source.get("page")
+                st.caption(f"Sumber: {source.get('document', 'Buku KIA')} · halaman PDF {page_number}")
+                if st.button(
+                    f"📖 Lihat halaman asli {page_number}",
+                    key=f"book_page_{message_index}_{source_index}",
+                ):
+                    show_book_page(page_number)
     prompt = st.chat_input("Tanyakan tentang Posyandu, gizi, ASI, MPASI, atau imunisasi...")
     if prompt:
         st.session_state.messages.append({"role": "user", "content": prompt})
@@ -88,9 +105,13 @@ with tabs[3]:
         with st.chat_message("assistant"):
             with st.spinner("POSYANDU AI sedang menyiapkan jawaban..."):
                 try:
-                    answer = ask_posyandu(prompt)
+                    answer, sources = ask_posyandu(prompt)
                     st.markdown(answer)
-                    st.session_state.messages.append({"role": "assistant", "content": answer})
+                    st.session_state.messages.append({
+                        "role": "assistant",
+                        "content": answer,
+                        "sources": sources,
+                    })
                 except Exception as exc:
                     st.error(f"Tidak dapat menghubungi Ollama: {exc}")
 

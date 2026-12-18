@@ -13,32 +13,36 @@ dan orang tua.
 -   SQLite: penyimpanan data lokal.
 -   Ollama dengan model `qwen3:1.7b`: chatbot lokal.
 -   FAISS dan Sentence Transformers: pencarian informasi Buku KIA (RAG).
+-   PyMuPDF: merender halaman asli dari PDF Buku KIA di pop-up sumber.
 -   Plotly: visualisasi grafik.
 
 ## 2. Struktur folder penting
 
 ``` text
 POSYANDU_AI_Colab/
-├── embeddings/
-│   ├── kia_embeddings.npy
-│   └── kia_metadata.json
-├── vector_database/
-│   └── kia_faiss.index
-└── source_code_clean/
-    ├── app.py
-    ├── database.py
-    ├── requirements.txt
-    ├── data/
-    │   └── posyandu.db
-    └── modules/
-        ├── balita.py
-        ├── chatbot.py
-        └── growth.py
+|-- documents/
+|   `-- Buku_KIA_2024.pdf
+|-- embeddings/
+|   |-- kia_embeddings.npy
+|   `-- kia_metadata.json
+|-- vector_database/
+|   `-- kia_faiss.index
+`-- source_code_clean/
+    |-- app.py
+    |-- database.py
+    |-- requirements.txt
+    |-- data/
+    |   `-- posyandu.db
+    `-- modules/
+        |-- balita.py
+        |-- chatbot.py
+        `-- growth.py
 ```
 
 Pertahankan struktur folder tersebut. `source_code_clean` harus tetap
 berada di dalam folder utama proyek karena aplikasi mencari folder
-`embeddings` dan `vector_database` berdasarkan lokasi proyek.
+`embeddings`, `vector_database`, dan PDF asli di `documents` berdasarkan
+lokasi proyek.
 
 ## 3. Persyaratan
 
@@ -82,7 +86,7 @@ Jika muncul pesan pustaka belum ditemukan, pasang pustaka yang
 disebutkan pada pesan error. Contoh pustaka inti:
 
 ``` cmd
-py -m pip install streamlit plotly requests faiss-cpu sentence-transformers
+py -m pip install streamlit plotly requests faiss-cpu sentence-transformers pymupdf
 ```
 
 ## 5. Menjalankan aplikasi
@@ -108,10 +112,17 @@ Nama menu dan tampilan dapat mengikuti versi aplikasi yang dibagikan.
 
 ### Akun pengguna
 
-Aplikasi dirancang membedakan peran kader dan orang tua. Gunakan akun
-yang disediakan pengelola/demo proyek. Jika memerlukan akun tambahan
-atau lupa kredensial, hubungi anggota tim yang mengelola database.
-Jangan mengubah database secara manual tanpa koordinasi.
+Aplikasi membuat akun demonstrasi berikut saat database belum memiliki
+akun:
+
+| Peran | Username | Password |
+| --- | --- | --- |
+| Kader | `kader_demo` | `KaderDemo!2026` |
+| Orang tua | `ortu_demo` | `OrtuDemo!2026` |
+
+Gunakan akun tersebut untuk demonstrasi lokal. Ganti kata sandi sebelum
+aplikasi digunakan di luar demonstrasi. Jangan mengubah database secara
+manual tanpa koordinasi.
 
 ### Data balita
 
@@ -127,11 +138,16 @@ edukasi, bukan pengganti penilaian tenaga kesehatan.
 
 ### Chatbot edukasi Buku KIA
 
-1.  Buka menu chatbot.
+1.  Buka menu **Chatbot AI**.
 2.  Ketik pertanyaan seputar informasi ibu dan anak.
 3.  Tunggu chatbot mencari bagian dokumen yang relevan dan menyusun
     jawaban.
 4.  Periksa halaman sumber yang disebutkan, jika tersedia.
+
+Pada jawaban dengan sumber Buku KIA, pilih tombol **Lihat halaman asli**
+di bawah sumber untuk membuka gambar halaman PDF asli di pop-up. PDF
+berisi halaman bentang; nomor yang ditampilkan adalah nomor halaman PDF
+yang dipakai indeks pencarian.
 
 Contoh pertanyaan: - Kapan bayi mulai diberikan MPASI? - Apa informasi
 yang perlu diperhatikan dalam pemberian MPASI?
@@ -164,28 +180,17 @@ pengamanan.
 
 ## 8. Pemecahan masalah
 
-  ----------------------------------------------------------------------------------------
-  Pesan/kondisi                               Langkah pemeriksaan
-  ------------------------------------------- --------------------------------------------
-  `No module named 'streamlit'`               `py -m pip install streamlit` atau instal
-                                              `requirements.txt`.
-
-  `No module named 'plotly'`                  `py -m pip install plotly`.
-
-  `No module named 'faiss'`                   `py -m pip install faiss-cpu`.
-
-  `No module named 'sentence_transformers'`   `py -m pip install sentence-transformers`.
-
-  Ollama tidak dapat dihubungi                Pastikan Ollama berjalan dan periksa
-                                              `ollama list`.
-
-  Index FAISS atau metadata tidak ditemukan   Periksa `vector_database\kia_faiss.index`
-                                              dan `embeddings\kia_metadata.json` pada
-                                              folder utama proyek.
-
-  Aplikasi tidak terbuka                      Periksa pesan error di CMD dan pastikan
-                                              server Streamlit masih berjalan.
-  ----------------------------------------------------------------------------------------
+| Pesan/kondisi | Langkah pemeriksaan |
+| --- | --- |
+| `No module named 'streamlit'` | Jalankan `py -m pip install -r source_code_clean\requirements.txt`. |
+| `No module named 'plotly'` | Jalankan `py -m pip install plotly`. |
+| `No module named 'faiss'` | Jalankan `py -m pip install faiss-cpu`. |
+| `No module named 'sentence_transformers'` | Jalankan `py -m pip install sentence-transformers`. |
+| `No module named 'pymupdf'` | Jalankan `py -m pip install pymupdf`. |
+| Ollama tidak dapat dihubungi | Pastikan Ollama berjalan dan periksa `ollama list`. |
+| Indeks FAISS atau metadata tidak ditemukan | Pastikan `vector_database\kia_faiss.index` dan `embeddings\kia_metadata.json` ada di folder utama proyek. |
+| Halaman asli Buku KIA tidak tampil | Pastikan `documents\Buku_KIA_2024.pdf` tersedia dan PyMuPDF terpasang melalui `requirements.txt`. |
+| Aplikasi tidak terbuka | Periksa pesan error di CMD dan pastikan server Streamlit masih berjalan. |
 
 ## 9. Catatan data dan keamanan
 
