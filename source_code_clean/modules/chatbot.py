@@ -165,6 +165,31 @@ def retrieve_context(question, top_k=TOP_K):
             "distance": float(distance)
         })
 
+    # The embedding search can rank a general child-care page highly because
+    # it contains a passing reminder to get immunized. Do not show that page
+    # as an immunization source when its actual content is about MPASI.
+    question_lower = question.casefold()
+    is_immunization_question = any(
+        term in question_lower for term in ("imunisasi", "vaksin", "vaksinasi")
+    )
+    if is_immunization_question:
+        specific_immunization_terms = (
+            "jadwal imunisasi", "manfaat imunisasi", "imunisasi dasar",
+            "imunisasi lanjutan", "imunisasi kejar", "usia pemberian imunisasi",
+            "hb0", "bcg", "opv", "ipv", "pcv", "dpt-hb-hib",
+            "campak-rubela", "campak rubela", "rotavirus", "rv ",
+        )
+
+        def is_relevant_immunization_chunk(item):
+            content = item["text"].casefold()
+            has_mpasi = "mpasi" in content or "makanan pendamping asi" in content
+            has_specific_immunization = any(term in content for term in specific_immunization_terms)
+            # Keep focused vaccine content and mixed pages only when they
+            # contain substantive vaccine details, not a one-line reminder.
+            return not has_mpasi or has_specific_immunization
+
+        results = [item for item in results if is_relevant_immunization_chunk(item)]
+
     context_parts = []
 
     for item in results:
@@ -181,8 +206,7 @@ def retrieve_context(question, top_k=TOP_K):
             unique_sources.append(item)
 
     context = "\n\n".join(context_parts)
-    question_lower = question.casefold()
-    if any(term in question_lower for term in ("imunisasi", "vaksin", "vaksinasi")):
+    if is_immunization_question:
         context = f"{context}\n\n{IMMUNIZATION_SCHEDULE_CONTEXT}"
         if not any(source.get("page") == 64 for source in unique_sources):
             unique_sources.append({"page": 64, "document": "Buku KIA 2024"})
